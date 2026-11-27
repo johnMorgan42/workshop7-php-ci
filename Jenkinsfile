@@ -55,8 +55,8 @@ pipeline {
                             if docker compose exec -T webphp php -r \
                             'exit(@file_get_contents("http://127.0.0.1/") === false ? 1 : 0);'
                             then
-                                echo "Deliberate test failure"
-                                exit 1
+                                echo "HTTP test passed"
+                                break
                             fi
                             if [ "$i" -eq 20 ]; then
                                 echo "Web application test failed"
