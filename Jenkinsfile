@@ -1,4 +1,9 @@
 pipeline {
+    environment {
+    IMAGE_REPO = 'reminiscinglemon/workshop7-php-ci'
+    DOCKERHUB_CREDENTIALS = credentials('DockerHub')
+    DOCKERHUB_USERNAME = 'reminiscinglemon'
+    }
     agent any
     options { skipDefaultCheckout(true) }
     stages {
@@ -89,6 +94,27 @@ pipeline {
                 }
             }
         }
+        stage('Push to Docker Hub') {
+    steps {
+        dir('ci-runtime') {
+            sh '''
+                set +x
+
+                IMAGE_ID=$(docker compose images -q webphp)
+                test -n "$IMAGE_ID"
+
+                docker tag "$IMAGE_ID" "$IMAGE_REPO:latest"
+
+                echo "$DOCKERHUB_CREDENTIALS_PSW" | docker login \
+                    -u "$DOCKERHUB_CREDENTIALS_USR" --password-stdin
+
+                docker push "$IMAGE_REPO:latest"
+
+                docker logout
+            '''
+        }
+    }
+}
     }
     post {
         always {
@@ -97,9 +123,11 @@ pipeline {
                     docker compose ps -a || true
                     docker compose logs --tail=20 db || true
                     docker compose down --remove-orphans || true
+                    docker image rm "$IMAGE_REPO:latest" || true
                     docker builder prune -f || true
                 '''
             }
+            
         }
         success { echo 'Task 1 CI checks passed.' }
         failure { echo 'Task 1 failed; inspect Console Output.' }
